@@ -2668,3 +2668,11 @@ a {
         padding: 1rem !important;
     }
 }
+
+/* Keep the expanded home navigation readable on tablets and small laptops. */
+@media (max-width: 1279px) {
+  .portfolio-home .nav-links { display: none; }
+  .portfolio-home .mobile-menu-btn { display: flex; }
+}
+
+.portfolio-home .nav-links { gap: 1rem; }

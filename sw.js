@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abdulsamad-portfolio-v22';
+const CACHE_NAME = 'abdulsamad-portfolio-v23';
 const GITHUB_REPO_PATH = '/My-Portfolio';
 
 const URLS_TO_CACHE = [
@@ -96,7 +96,7 @@ self.addEventListener('fetch', event => {
 
     // The playground is an app, not a document: always prefer the network so
     // code and curriculum updates land immediately, falling back to cache offline.
-    if (url.pathname.includes('/playground/')) {
+    if (url.pathname.includes('/playground/') || url.pathname.includes('/games/')) {
         event.respondWith(
             fetch(event.request)
                 .then(response => {

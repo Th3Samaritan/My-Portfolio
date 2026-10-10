@@ -1,0 +1,12 @@
+{
+  "name": "mast-cube-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild app-source.mjs --bundle --format=esm --minify --target=es2020 --outfile=app.js --legal-comments=linked",
+    "test": "node --test core.test.mjs"
+  },
+  "dependencies": { "three": "0.160.0" },
+  "devDependencies": { "esbuild": "0.25.0" }
+}

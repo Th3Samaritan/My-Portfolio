@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cube Lab — MAST Games</title>
+  <meta name="description" content="Explore a real 3D Rubik’s Cube. Learn CFOP, Roux and ZZ one turn at a time, or practise solving in free play.">
+  <meta name="theme-color" content="#101316">
+  <link rel="icon" href="../../assets/favicon.svg"><link rel="stylesheet" href="style.css">
+  <link rel="canonical" href="https://th3samaritan.github.io/My-Portfolio/games/cube-lab/">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../"><span class="brand-mark">M.</span> MAST <span class="muted">/ GAMES</span></a><a class="back" href="../../">Back to portfolio ↗</a></header>
+  <main>
+    <div class="intro"><div><span class="eyebrow">AN INTERACTIVE CUBE WORKSHOP</span><h1>Cube Lab<span>.</span></h1><p>Understand the moves. See every angle.</p></div><div class="mode-switch" aria-label="Experience"><button id="learn-mode" class="selected" aria-pressed="true">Learn</button><button id="free-mode" aria-pressed="false">Free play</button></div></div>
+    <div id="methods" class="method-tabs" aria-label="Solving method"></div>
+    <div class="workspace">
+      <section class="studio" aria-label="3D cube workspace">
+        <div class="studio-top"><span id="scene-label">CFOP / CROSS</span><div class="tools"><button id="reset-camera" title="Restore front, right and top view">Reset view</button><button id="fullscreen">Full screen</button></div></div>
+        <div id="viewport" aria-label="3D Rubik’s Cube. Drag to rotate the view, pinch or scroll to zoom. Use the view buttons for keyboard access."><div id="loading" class="loading" role="status">Preparing your cube…</div></div>
+        <div class="view-presets" aria-label="Camera angle"><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="top">Top</button><button data-view="bottom">Bottom</button></div>
+        <div class="studio-hint">Drag to look around <span>·</span> Pinch or scroll to zoom</div>
+        <div class="display-options"><label><input id="labels" type="checkbox"> Colour letters</label><label id="focus-wrap"><input id="focus" type="checkbox"> Highlight target</label></div>
+      </section>
+      <aside class="lesson-panel" id="lesson-panel">
+        <div class="panel-heading"><span class="eyebrow" id="method-summary">BUILD LAYER BY LAYER</span><span id="stage-count" class="step-badge">1 / 7</span></div>
+        <label class="sr-only" for="stage">Lesson stage</label><select id="stage"></select>
+        <p id="goal" class="goal"></p>
+        <div class="move-display"><span id="move-caption" class="eyebrow">NEXT TURN</span><strong id="current-move">L2</strong><span id="move-description">Left face · half-turn</span></div>
+        <div class="play-controls"><button id="prev" aria-label="Previous turn">←</button><button id="play" class="primary">Play stage</button><button id="next" aria-label="Next turn">→</button></div>
+        <div class="progress-meta"><span id="turn-count">0 / 4 turns</span><button id="restart" class="text-button">Restart stage</button></div>
+        <label class="sr-only" for="seek">Turn position within this stage</label><input id="seek" class="seek" type="range" min="0" value="0" max="4" step="1">
+        <div id="algorithm" class="algorithm" aria-label="Stage move sequence"></div>
+        <div class="playback-settings"><label for="speed">Animation speed</label><select id="speed"><option value="1100">Slow · learn</option><option value="550">Medium · practise</option><option value="160">Fast · watch</option></select></div>
+        <button id="next-stage" class="next-stage">Next stage <span>↗</span></button>
+        <p id="status" class="status" aria-live="polite"></p>
+      </aside>
+      <aside class="lesson-panel" id="practice-panel" hidden>
+        <div class="panel-heading"><span class="eyebrow">YOUR MOVE</span><span class="step-badge">3 × 3</span></div>
+        <h2>Make it click.</h2><p class="goal">Scramble, experiment and solve. Face buttons use the cube’s fixed reference frame, even when you rotate the camera.</p>
+        <div class="practice-stats"><div><small>TIME</small><strong id="timer">0:00.0</strong></div><div><small>TURNS</small><strong id="turns">0</strong></div></div>
+        <div class="practice-actions"><button id="scramble" class="primary">Scramble cube</button><button id="solve-reset">Solved cube</button></div>
+        <div class="turn-grid" id="turn-grid" aria-label="Turn a cube face"></div>
+        <button id="undo" class="next-stage">Undo last turn ↶</button>
+        <p class="keyboard-hint">Keyboard: R L U D F B M. Hold Shift for the inverse. The timer starts on your first move after a scramble.</p>
+        <p id="practice-status" class="status" aria-live="polite">Start with a scramble, or explore a solved cube.</p>
+        <details><summary>Scramble sequence</summary><code id="scramble-sequence">No scramble yet.</code></details>
+      </aside>
+    </div>
+    <section class="reference" aria-label="Learning reference">
+      <details><summary>New to cube notation?</summary><div class="reference-body"><p><b>R</b> right · <b>L</b> left · <b>U</b> upper · <b>D</b> down · <b>F</b> front · <b>B</b> back.</p><p>A letter means a 90° clockwise turn <em>when looking directly at that face</em>. A prime (′) reverses it. A 2 means 180°. <b>M</b> is the middle slice, turning like L. Lowercase <b>r</b> turns the right two layers. <b>x / z</b> rotate the whole cube like R / F.</p><p>Moving the camera changes only your view. The Front, Top and Bottom buttons help you recover the reference orientation.</p></div></details>
+      <details><summary>Follow along with your own cube</summary><div class="reference-body"><p>Start solved, yellow on top and green at the front, then apply this setup. The lesson shows one complete example, not a universal sequence for every scramble.</p><code id="setup"></code><p id="provenance"></p><a id="source" target="_blank" rel="noopener noreferrer">Method reference ↗</a></div></details>
+      <details><summary>How the methods differ</summary><div class="reference-body method-notes"><p><b>CFOP:</b> cross, four corner–edge pairs (F2L), orient the last layer (OLL), then permute it (PLL). Start with intuitive F2L and two-look OLL/PLL.</p><p><b>Roux:</b> build two 1×2×3 side blocks, solve the top corners (CMLL), then solve the last six edges using M and U. The example has some block pieces already solved.</p><p><b>ZZ:</b> orient all edges and build a bottom line (EOLine), complete the two side blocks, then solve the last layer. Edge orientation is not the same as an edge already being in its final position.</p><p><b>Record study:</b> Xuanyi Geng’s 2.51-second solve, 6 October 2026. Its ZB finish combines last-slot edge orientation (ZBLS) and a one-algorithm last layer (ZBLL). Playback is for teaching, not original timing. Colours are standardized here.</p><p><a href="https://www.worldcubeassociation.org/competitions/GuangzhouGrandOpen2026/results/by_person" target="_blank" rel="noopener noreferrer">WCA results ↗</a> · <a href="https://reco.nz/solve/14240" target="_blank" rel="noopener noreferrer">Reconstruction by Stewy ↗</a></p></div></details>
+    </section>
+  </main>
+  <footer><a href="../">← All games</a><span>Built by Abdulsamad · Learn through play.</span></footer>
+  <noscript><p class="notice">Enable JavaScript to use the interactive cube.</p></noscript>
+  <script type="module" src="app.js"></script>
+</body></html>

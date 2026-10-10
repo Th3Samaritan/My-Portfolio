@@ -182,8 +182,18 @@ const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
     <lastmod>${today}</lastmod>
     <priority>0.7</priority>
   </url>
+  <url>
+    <loc>${SITE_URL}/games/</loc>
+    <lastmod>${today}</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>${SITE_URL}/games/cube-lab/</loc>
+    <lastmod>${today}</lastmod>
+    <priority>0.7</priority>
+  </url>
 ${blogUrls}
 </urlset>`;
 
 fs.writeFileSync(sitemapOutput, sitemapXml);
-console.log(`Built ${sitemapOutput}: ${blogEntries.length + 4} URLs`);
+console.log(`Built ${sitemapOutput}: ${blogEntries.length + 6} URLs`);
