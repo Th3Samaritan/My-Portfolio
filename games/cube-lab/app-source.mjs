@@ -1,193 +1,638 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { lessons, dirs, cols, solved, parse, affected, apply, inverse, clone, split, build, faceSolved } from './core.mjs';
+import { lessons, solved, parse, apply, inverse, build, faceSolved } from './core.mjs';
+import { patterns, guide, repeatedFlip } from './patterns.mjs';
+import { createViewer, thumbnail } from './renderer.mjs';
+import { icon } from './icons.mjs';
 
-const $ = id => document.getElementById(id);
-const cache = Object.fromEntries(Object.keys(lessons).map(k => [k, build(k)]));
-for (const [key, lesson] of Object.entries(cache)) {
-  if (!faceSolved(lesson.states.at(-1))) throw new Error(`Invalid ${key} lesson`);
-}
-const methodInfo = {
-  CFOP: ['BUILD LAYER BY LAYER', 'https://jperm.net/3x3/cfop'],
-  Roux: ['THINK IN BLOCKS', 'https://tutorial.rouxers.com/beginners/cmll.html'],
-  ZZ: ['ORIENT FIRST. BUILD SECOND.', 'https://cube.rider.biz/zz.php?v=beginner'],
-  Record: ['A WORLD-RECORD CASE STUDY', 'https://reco.nz/solve/14240']
+const $ = (id) => document.getElementById(id);
+const set = (id, t) => ($(id).textContent = t);
+const visible = (id, show) => ($(id).hidden = !show);
+const pressed = (btn, on) => btn.setAttribute('aria-pressed', String(on));
+const button = (content, action) => {
+  const b = document.createElement('button');
+  b.innerHTML = content;
+  b.onclick = action;
+  return b;
 };
-let mode = 'learn', method = 'CFOP', stage = 0, index = 0, playing = false;
-let freeState = solved(), history = [], scrambleState = null, startTime = null, finishTime = null;
-let animator, cubeMeshes = [], busy = false, transition = null, generation = 0;
-const viewport = $('viewport'), studio = viewport.closest('.studio');
-const colors = { W: '#f3f3ef', Y: '#f8d52d', G: '#13ad71', B: '#247dec', R: '#ed4f47', O: '#ff922c' };
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-camera.position.set(6.3, 5, 7.5);
-let renderer;
+const fmt = (t) => t.replaceAll("'", '′');
+const two = (n) => String(n).padStart(2, '0');
+const reference = {
+  CFOP: 'https://jperm.net/3x3/cfop',
+  Roux: 'https://tutorial.rouxers.com/beginners/cmll.html',
+  ZZ: 'https://cube.rider.biz/zz.php?v=beginner',
+  Petrus: 'https://lar5.com/cube/',
+  CFCE: 'https://www.speedsolving.com/wiki/index.php/CFCE',
+  Record: 'https://reco.nz/solve/14240',
+};
+const methods = Object.keys(reference).map((key) => ({ key, ...lessons[key], ...build(key) }));
+const viewer = createViewer($('viewport'), $('axis'));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const face = {
+  R: 'Right',
+  L: 'Left',
+  U: 'Top',
+  D: 'Bottom',
+  F: 'Front',
+  B: 'Back',
+  x: 'Rotate as R',
+  y: 'Rotate as U',
+  M: 'Middle (from left)',
+  r: 'Right two layers',
+};
+const describe = (t) =>
+  face[t[0]] + ' · ' + (t.includes('2') ? '180°' : t.includes("'") ? '90° anticlockwise' : '90° clockwise');
+let mode = 'patterns',
+  selected = { patterns: 0, methods: 0 },
+  stage = 0,
+  index = 0,
+  preview = true,
+  playing = false,
+  paused = false,
+  loop = false,
+  quiz = false;
+let usedHint = false,
+  mistakes = 0,
+  generation = 0,
+  waitTimer,
+  animating = '',
+  backward = false;
+let free = solved(),
+  history = [],
+  queue = [],
+  timed = false,
+  started = null,
+  finished = null;
+const isPattern = () => mode === 'patterns';
+const list = () => (isPattern() ? patterns : methods);
+const alternate = () => isPattern() && selected.patterns === 0 && $('variant').value === 'repeat';
+const lesson = () => (alternate() ? repeatedFlip : list()[selected[mode]]);
+const from = () => (isPattern() ? 0 : lesson().offsets[stage]);
+const end = () =>
+  isPattern() ? lesson().moves.length : (lesson().offsets[stage + 1] ?? lesson().moves.length);
+const token = () => lesson().moves[index];
+const saved = new Set();
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-} catch (error) {
-  $('loading').textContent = '3D rendering is unavailable in this browser. Enable hardware acceleration or try Chrome, Firefox or Safari.';
-  $('loading').setAttribute('role', 'alert');
-  throw error;
+  for (const key of JSON.parse(localStorage.getItem('mast.cube.recalled') || '[]')) saved.add(key);
+} catch {}
+const badge = () => lesson().label + (alternate() ? '-repeat' : '') + '-' + stage;
+function homeState() {
+  if (mode === 'free') return free;
+  return preview ? lesson().states.at(-1) : lesson().states[index];
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.setClearColor(0x000000, 0);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-viewport.append(renderer.domElement);
-renderer.domElement.setAttribute('aria-label', 'Interactive 3D cube');
-renderer.domElement.setAttribute('role', 'img');
-$('loading').hidden = true;
-renderer.domElement.addEventListener('webglcontextlost', e => {
-  e.preventDefault(); stop(); $('loading').hidden = false;
-  $('loading').textContent = 'The 3D view paused. Reload this page to restore it.';
-});
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = .085;
-controls.enablePan = false;
-controls.minDistance = 6;
-controls.maxDistance = 17;
-controls.minPolarAngle = .01;
-controls.maxPolarAngle = Math.PI - .01;
-controls.target.set(0, 0, 0);
-scene.add(new THREE.HemisphereLight(0xf1f5ff, 0x414450, 2.5));
-const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
-keyLight.position.set(4, 8, 6); keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.left = -6; keyLight.shadow.camera.right = 6;
-keyLight.shadow.camera.top = 6; keyLight.shadow.camera.bottom = -6;
-keyLight.shadow.bias = -.001;
-scene.add(keyLight);
-const rim = new THREE.DirectionalLight(0xb1d1ff, 2); rim.position.set(-5, 2, -4); scene.add(rim);
-// No opaque ground plane: the underside must remain visible when orbiting.
-const bodyGeometry = new RoundedBoxGeometry(.968, .968, .968, 3, .075);
-const stickerGeometry = new RoundedBoxGeometry(.818, .818, .012, 2, .045);
-const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x12161b, roughness: .36, metalness: .12 });
-const dimMaterial = new THREE.MeshStandardMaterial({ color: 0x424b53, roughness: .55 });
-const materials = {}, labelMaterials = {};
-for (const [letter, color] of Object.entries(colors)) {
-  materials[letter] = new THREE.MeshStandardMaterial({ color, roughness: .31, metalness: .03 });
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = '#15202b'; ctx.font = '600 53px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(letter, 64, 66);
-  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-  labelMaterials[letter] = new THREE.MeshStandardMaterial({ map: texture, roughness: .4 });
-}
-for (const c of solved()) {
-  const group = new THREE.Group(), body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-  body.castShadow = true; body.receiveShadow = true; group.add(body);
-  const stickers = c.s.map(s => { const mesh = new THREE.Mesh(stickerGeometry, materials[s.c]); group.add(mesh); return mesh; });
-  scene.add(group); cubeMeshes.push({ group, stickers });
-}
-function currentState() { return mode === 'learn' ? cache[method].states[index] : freeState; }
-function isTarget(c) {
-  const final = cache[method].states.at(-1).find(q => q.home.every((v, i) => v === c.home[i]));
-  const [x,y,z] = final.p, target = lessons[method].stages[stage][3];
-  return { cross: y === -1 && Math.abs(x)+Math.abs(z) === 1, fr:x===1&&z===1&&y<=0, fl:x===-1&&z===1&&y<=0,
-    br:x===1&&z===-1&&y<=0, bl:x===-1&&z===-1&&y<=0, top:y===1, lower:y<1,
-    left:x===-1&&y<=0, right:x===1&&y<=0, corners:y===1&&x!==0&&z!==0,
-    lse:Math.abs(x)+Math.abs(y)+Math.abs(z)===2&&!(Math.abs(x)===1&&y<=0), line:Math.abs(x)+Math.abs(y)+Math.abs(z)===2 }[target];
-}
-function syncCube() {
-  currentState().forEach((c,i) => {
-    const {group,stickers} = cubeMeshes[i]; scene.attach(group); group.position.fromArray(c.p); group.quaternion.identity();
-    c.s.forEach((s,j) => {
-      const mesh = stickers[j], normal = new THREE.Vector3(...s.n);
-      mesh.position.copy(normal).multiplyScalar(.492);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
-      mesh.material = mode==='learn' && $('focus').checked && !isTarget(c) ? dimMaterial : ($('labels').checked ? labelMaterials : materials)[s.c];
-    });
+function display() {
+  const target = mode === 'methods' && $('focus').checked && lesson().stages[stage][3];
+  const final = target && lesson().states.at(-1);
+  viewer.display($('labels').checked, (c) => {
+    if (!target) return false;
+    const [x, y, z] = final.find((q) => q.home.every((v, i) => v === c.home[i])).p;
+    const edge = Math.abs(x) + Math.abs(y) + Math.abs(z) === 2;
+    return !{
+      cross: y === -1 && edge,
+      fr: x === 1 && z === 1 && y <= 0,
+      fl: x === -1 && z === 1 && y <= 0,
+      br: x === 1 && z === -1 && y <= 0,
+      bl: x === -1 && z === -1 && y <= 0,
+      top: y === 1,
+      lower: y < 1,
+      left: x === -1 && y <= 0,
+      right: x === 1 && y <= 0,
+      corners: y === 1 && x !== 0 && z !== 0,
+      small: x <= 0 && y <= 0 && z <= 0,
+      block: x <= 0 && y <= 0,
+      lse: edge && !(Math.abs(x) === 1 && y <= 0),
+      line: edge,
+    }[target];
   });
 }
 function stop() {
-  playing=false; generation++;
-  if (transition) { const pending=transition; transition=null; scene.remove(pending.pivot); pending.resolve(false); }
-  busy=false; syncCube();
+  generation++;
+  clearTimeout(waitTimer);
+  playing = paused = false;
+  animating = '';
+  queue = [];
+  viewer.show(homeState());
 }
-function animateMove(token) {
-  if (busy) return Promise.resolve(false);
-  busy=true;
-  const m=parse(token), pivot=new THREE.Group(); scene.add(pivot);
-  currentState().forEach((c,i)=>{if(affected(c.p,m))pivot.attach(cubeMeshes[i].group);});
-  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : mode==='free' ? 200 : +$('speed').value;
-  return new Promise(resolve => { transition={m,pivot,start:performance.now(),duration,resolve}; });
+function sync() {
+  viewer.show(homeState());
+  display();
+  update();
 }
-function tick(now) {
-  animator=requestAnimationFrame(tick);
-  if (transition) {
-    const tr=transition,t=Math.min(1,(now-tr.start)/tr.duration),ease=t*t*(3-2*t);
-    tr.pivot.rotation.set(0,0,0);tr.pivot.rotation[['x','y','z'][tr.m.axis]]=tr.m.angle*ease;
-    if(t===1){cubeMeshes.forEach(c=>{if(c.group.parent===tr.pivot)scene.attach(c.group);});scene.remove(tr.pivot);transition=null;busy=false;tr.resolve(true);}
+function select(next, i, part = 0) {
+  stop();
+  mode = next;
+  stage = part;
+  quiz = false;
+  loop = false;
+  preview = isPattern();
+  document.querySelectorAll('[data-mode]').forEach((b) => pressed(b, b.dataset.mode === mode));
+  for (const id of ['learn', 'library']) visible(id, mode !== 'free');
+  visible('keys', mode === 'free');
+  visible('free', mode === 'free');
+  visible('options', false);
+  $('views').setAttribute('aria-expanded', 'false');
+  visible('focus-wrap', mode === 'methods');
+  if (mode === 'free') {
+    sync();
+    return;
   }
-  if(mode==='free'&&startTime!==null){const total=(finishTime??now)-startTime;$('timer').textContent=`${Math.floor(total/60000)}:${((total%60000)/1000).toFixed(1).padStart(4,'0')}`;}
-  if(!document.hidden){controls.update();renderer.render(scene,camera);}
+  selected[mode] = i;
+  const l = lesson();
+  index = from();
+  visible('variant', isPattern() && i === 0);
+  visible('method', !isPattern());
+  visible('advance', !isPattern());
+  visible('guide', isPattern());
+  set(
+    'category',
+    l.key === 'Record'
+      ? 'Solve reconstruction'
+      : (isPattern() ? 'Pattern ' : 'Method ') +
+          two(i + 1) +
+          ' / ' +
+          two(isPattern() ? patterns.length : methods.length - 1),
+  );
+  set('name', l.label);
+  $('name').classList.toggle('long', l.label.length > 18);
+  set('heading', isPattern() ? 'Pattern library' : 'Solving methods');
+  $('guide').href = guide;
+  if (!isPattern()) {
+    $('stage').replaceChildren(...l.stages.map(([name], j) => new Option(j + 1 + '. ' + name, j)));
+    $('stage').value = stage;
+    $('continue').disabled = stage === l.stages.length - 1;
+  }
+  $('sequence').replaceChildren(
+    ...l.moves.slice(from(), end()).map((t, j) => {
+      const b = button(fmt(t), () => seek(from() + j));
+      b.title = 'Show position before turn ' + (j + 1) + ' · ' + describe(t);
+      b.setAttribute('aria-label', b.title);
+      return b;
+    }),
+  );
+  pressed($('repeat'), false);
+  cards();
+  notes();
+  sync();
 }
-function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}}
-new ResizeObserver(resize).observe(viewport);
-function view(name) {
-  const p={front:[6.3,5,7.5],back:[-6.3,5,-7.5],top:[0,11,.01],bottom:[0,-11,.01]};
-  camera.position.fromArray(p[name]||p.front);controls.target.set(0,0,0);controls.update();
+function goToPlayer() {
+  if ($('workspace').getBoundingClientRect().top < 0)
+    $('workspace').scrollIntoView({ block: 'start', behavior: reduced.matches ? 'instant' : 'smooth' });
 }
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
-$('reset-camera').onclick=()=>view('front');
-$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await studio.requestFullscreen();}catch{$('status').textContent='Full screen is unavailable in this browser; you can still rotate and zoom.';}};
-document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Exit full screen':'Full screen';resize();});
-if(!studio.requestFullscreen)$('fullscreen').hidden=true;
-$('labels').onchange=$('focus').onchange=()=>{stop();update();};
-function startIndex(){return cache[method].offsets[stage];}
-function endIndex(){return cache[method].offsets[stage+1]??cache[method].moves.length;}
-function describe(token){const name={R:'Right face',L:'Left face',U:'Top face',D:'Bottom face',F:'Front face',B:'Back face',M:'Middle slice',r:'Right two layers'};return `${name[token[0]]||'Cube rotation'} · ${token.includes('2')?'half-turn':token.includes("'")?'anticlockwise':'clockwise'}`;}
+function cards() {
+  $('cards').replaceChildren(
+    ...list().map((l, i) => {
+      const learned = isPattern() && saved.has(l.label + (i === 0 && alternate() ? '-repeat' : '') + '-0');
+      const b = button(
+        '<span><strong>' +
+          l.label +
+          '</strong><small>' +
+          (isPattern()
+            ? (i === 0 && alternate() ? 30 : l.moves.length) + ' moves'
+            : l.stages.length + ' stages') +
+          (learned ? ' · Recalled' : '') +
+          '</small></span>',
+        () => {
+          select(mode, i);
+          viewer.view();
+          goToPlayer();
+        },
+      );
+      b.prepend(thumbnail(isPattern() ? l.states.at(-1) : l.states[0]));
+      pressed(b, i === selected[mode]);
+      if (i === selected[mode]) b.insertAdjacentHTML('beforeend', '<em>' + icon('check') + '</em>');
+      return b;
+    }),
+  );
+}
+function notes() {
+  const l = lesson();
+  set('note-title', isPattern() ? 'Memory guide' : 'Solve breakdown');
+  set('note-name', l.label);
+  set(
+    'summary',
+    isPattern()
+      ? 'Start solved, with yellow on top and green facing you. Practise each group in order. Performing the full sequence ' +
+          l.cycle +
+          ' times in total restores the solved cube.'
+      : l.caption,
+  );
+  $('source').href = isPattern() ? guide : reference[l.key];
+  $('source').innerHTML =
+    (isPattern() ? 'Cube Guide 3D' : l.key === 'Record' ? 'Published reconstruction' : 'Method reference') +
+    icon('out');
+  $('parts').replaceChildren(
+    ...(isPattern() ? l.parts : l.stages).map(([title, tip], i) => {
+      const b = button(
+        '<span>' +
+          two(i + 1) +
+          '</span><div><strong>' +
+          fmt(title) +
+          '</strong><p>' +
+          tip +
+          '</p></div>' +
+          icon('play'),
+        () => {
+          if (isPattern()) {
+            seek(l.offsets[i]);
+            playTo(l.offsets[i + 1] ?? end());
+          } else select(mode, selected[mode], i);
+          goToPlayer();
+        },
+      );
+      b.title = isPattern() ? 'Play this group' : 'Open this stage';
+      return b;
+    }),
+  );
+}
 function update() {
-  syncCube();
-  if(mode==='free'){$('scene-label').textContent='FREE PLAY / 3 × 3';$('turns').textContent=history.length;$('undo').disabled=!history.length||busy;return;}
-  const lesson=lessons[method],from=startIndex(),end=endIndex(),finished=index===end;
-  $('method-summary').textContent=methodInfo[method][0];$('stage-count').textContent=`${stage+1} / ${lesson.stages.length}`;
-  $('scene-label').textContent=`${method==='Record'?'RECORD STUDY':method} / ${lesson.stages[stage][0].split(' · ')[0].toUpperCase()}`;
-  $('goal').textContent=lesson.stages[stage][1];$('move-caption').textContent=finished?'STAGE COMPLETE':'NEXT TURN';
-  $('current-move').textContent=finished?'✓':cache[method].moves[index];
-  $('move-description').textContent=finished?(index===cache[method].moves.length?'Solved. Every piece is in place.':'Take a look around before moving on.'):describe(cache[method].moves[index]);
-  $('turn-count').textContent=`${index-from} / ${end-from} turns`;
-  $('seek').max=end-from;$('seek').value=index-from;
-  $('prev').disabled=index===from||busy;$('next').disabled=finished||busy;
-  $('play').textContent=playing?'Pause':finished?'Replay stage':'Play stage';
-  $('next-stage').disabled=stage===lesson.stages.length-1;
-  $('status').textContent=finished?(index===cache[method].moves.length?'Complete! Try another method or explore Free play.':'Stage complete. Inspect the target, then continue.') : '';
-  $('algorithm').replaceChildren(...cache[method].moves.slice(from,end).map((token,i)=>{
-    const b=document.createElement('button');b.textContent=token;b.className=i+from<index?'done':i+from===index?'current':'';
-    b.setAttribute('aria-label',`Jump to before turn ${i+1}: ${describe(token)}`);if(i+from===index)b.setAttribute('aria-current','step');
-    b.onclick=()=>{stop();index=from+i;update();};return b;
-  }));
+  if (mode === 'free') {
+    set('caption', timed ? 'Timed solve' : 'Free play');
+    set('moves', history.length + (history.length === 1 ? ' turn' : ' turns'));
+    $('undo').disabled = !history.length || viewer.busy || finished !== null;
+    return;
+  }
+  const l = lesson(),
+    done = index === end(),
+    step = index - from(),
+    size = end() - from();
+  visible('watch', !quiz);
+  visible('quiz', quiz);
+  visible('library', !quiz);
+  set('desc', isPattern() ? l.caption : l.stages[stage][1]);
+  set(
+    'caption',
+    preview
+      ? 'Pattern preview'
+      : animating
+        ? fmt(animating) + '   ·   ' + describe(animating)
+        : done
+          ? isPattern()
+            ? 'Pattern complete'
+            : index === l.moves.length
+              ? 'Solved'
+              : 'Stage complete'
+          : quiz
+            ? 'Memory practice'
+            : isPattern()
+              ? 'Follow along'
+              : 'Stage ' + (stage + 1) + ' of ' + l.stages.length,
+  );
+  if (quiz) {
+    set('challenge', done ? 'Sequence complete' : 'Move ' + (step + 1) + ' of ' + size);
+    $('hint').disabled = viewer.busy;
+    visible('answers', !done);
+    visible('hint', !done);
+    if (done) {
+      if (!usedHint && !mistakes) {
+        saved.add(badge());
+        try {
+          localStorage.setItem('mast.cube.recalled', JSON.stringify([...saved]));
+        } catch {}
+        set('feedback', 'Perfect recall. All ' + size + ' moves correct without a hint.');
+      } else
+        set(
+          'feedback',
+          'Finished with ' +
+            mistakes +
+            ' incorrect ' +
+            (mistakes === 1 ? 'turn' : 'turns') +
+            (usedHint ? ' and hints.' : '.') +
+            ' Try a clean run.',
+        );
+    }
+    return;
+  }
+  [...$('sequence').children].forEach((b, j) => {
+    b.classList.toggle('past', j < step);
+    if (!preview && j === step - (backward && animating ? 1 : 0)) b.setAttribute('aria-current', 'step');
+    else b.removeAttribute('aria-current');
+  });
+  const now = animating || token();
+  set(
+    'instruction',
+    preview
+      ? 'Starts from a solved cube'
+      : done && !animating
+        ? index === l.moves.length
+          ? isPattern()
+            ? 'Pattern complete'
+            : 'Cube solved'
+          : 'Stage complete'
+        : (animating ? '' : 'Next  ') + fmt(now) + '  ·  ' + describe(now),
+  );
+  set('count', step + ' / ' + size);
+  $('seek').max = size;
+  $('seek').value = step;
+  $('seek').style.setProperty('--progress', (100 * step) / size + '%');
+  $('prev').disabled = ((!index || index === from()) && !preview) || viewer.busy;
+  $('next').disabled = done || viewer.busy;
+  $('play').innerHTML = playing
+    ? icon('pause') + 'Pause'
+    : paused
+      ? icon('play') + 'Resume'
+      : done && !viewer.busy
+        ? icon('reset') + 'Replay'
+        : icon('play') + 'Play';
+  $('practice').innerHTML = icon('cap') + (saved.has(badge()) ? 'Practise again' : 'Practise from memory');
 }
-function changeMethod(key) {
-  stop();method=key;stage=0;index=0;
-  $('stage').replaceChildren(...lessons[key].stages.map((s,i)=>new Option(`${i+1}. ${s[0]}`,i)));
-  document.querySelectorAll('[data-method]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.method===key));
-  $('setup').textContent=lessons[key].scramble||[...cache[key].moves].reverse().map(inverse).join(' ');
-  $('provenance').textContent=lessons[key].caption;
-  $('source').href=methodInfo[key][1];$('source').textContent=key==='Record'?'Published reconstruction ↗':'Method reference ↗';
-  view('front');update();
+function seek(n) {
+  stop();
+  preview = false;
+  index = n;
+  sync();
 }
-function changeStage(n){stop();stage=n;index=startIndex();$('stage').value=stage;update();}
-async function nextTurn(){if(busy||mode!=='learn'||index===endIndex())return;const gen=generation;const promise=animateMove(cache[method].moves[index]);$('prev').disabled=$('next').disabled=true;
-  const success=await promise;if(!success||gen!==generation)return;index++;update();if(playing&&index<endIndex())nextTurn();else{playing=false;update();}}
-for(const [key,l] of Object.entries(lessons)){const b=document.createElement('button');b.textContent=key==='Record'?'Record · 2.51 s':l.label;b.dataset.method=key;b.onclick=()=>changeMethod(key);$('methods').append(b);}
-$('stage').onchange=e=>changeStage(+e.target.value);
-$('prev').onclick=()=>{stop();index=Math.max(startIndex(),index-1);update();};
-$('next').onclick=()=>{playing=false;nextTurn();};
-$('play').onclick=()=>{if(playing){playing=false;$('play').textContent='Play stage';return;}playing=true;if(busy){$('play').textContent='Pause';return;}if(index===endIndex()){index=startIndex();syncCube();}update();nextTurn();};
-$('restart').onclick=()=>changeStage(stage);$('next-stage').onclick=()=>changeStage(stage+1);
-$('seek').oninput=()=>{stop();index=startIndex()+Number($('seek').value);update();};
-function changeMode(next){stop();mode=next;const learn=next==='learn';$('lesson-panel').hidden=!learn;$('practice-panel').hidden=learn;$('methods').hidden=!learn;$('focus-wrap').hidden=!learn;
-  $('learn-mode').classList.toggle('selected',learn);$('free-mode').classList.toggle('selected',!learn);$('learn-mode').setAttribute('aria-pressed',learn);$('free-mode').setAttribute('aria-pressed',!learn);update();}
-$('learn-mode').onclick=()=>changeMode('learn');$('free-mode').onclick=()=>changeMode('free');
-function resetFree(scrambled){stop();freeState=solved();history=[];startTime=finishTime=null;$('timer').textContent='0:00.0';
-  if(scrambled){const seq=[];let previous='';const faces=['R','L','U','D','F','B'];for(let i=0;i<20;i++){let f;do{f=faces[Math.floor(Math.random()*6)];}while(f===previous);previous=f;const token=f+['',"'",'2'][Math.floor(Math.random()*3)];seq.push(token);apply(freeState,token);}scrambleState=clone(freeState);$('scramble-sequence').textContent=seq.join(' ');$('practice-status').textContent='Ready. The timer starts with your first turn.';}
-  else{scrambleState=null;$('scramble-sequence').textContent='No scramble yet.';$('practice-status').textContent='Solved cube. Experiment with the face buttons.';}update();}
-$('scramble').onclick=()=>resetFree(true);$('solve-reset').onclick=()=>resetFree(false);
-async function freeTurn(token,undo=false){if(mode!=='free'||busy||finishTime!==null)return;const gen=generation;if(startTime===null&&scrambleState&&!undo)startTime=performance.now();const result=await animateMove(token);if(!result||gen!==generation)return;apply(freeState,token);if(undo)history.pop();else history.push(token);update();if(scrambleState&&faceSolved(freeState)){finishTime=performance.now();$('undo').disabled=true;$('practice-status').textContent=`Solved in ${history.length} turns! Scramble again for another round.`;}else $('practice-status').textContent=describe(token);}
-for(const f of ['R','L','U','D','F','B','M'])for(const suffix of ['',"'",'2']){const b=document.createElement('button');b.textContent=f+suffix;b.setAttribute('aria-label',describe(f+suffix));b.onclick=()=>freeTurn(f+suffix);$('turn-grid').append(b);}
-$('undo').onclick=()=>{if(history.length)freeTurn(inverse(history.at(-1)),true);};
-document.addEventListener('keydown',e=>{if(mode!=='free'||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName))return;const key=e.key.toUpperCase();if('RLUDFBM'.includes(key)&&key.length===1){e.preventDefault();freeTurn(key+(e.shiftKey?"'":''));}});
-changeMethod('CFOP');resize();requestAnimationFrame(tick);
+let bound = null;
+function playTo(limit = null) {
+  bound = limit;
+  playing = true;
+  paused = false;
+  if (viewer.busy) {
+    viewer.pause(false);
+    update();
+    return;
+  }
+  if (preview || index === end()) {
+    index = from();
+    preview = false;
+    sync();
+  }
+  advance();
+}
+function toggle() {
+  if (paused) {
+    paused = false;
+    playing = true;
+    viewer.pause(false);
+    update();
+    if (!viewer.busy) advance();
+    return;
+  }
+  if (!playing) {
+    playTo();
+    return;
+  }
+  playing = false;
+  paused = true;
+  clearTimeout(waitTimer);
+  viewer.pause(true);
+  update();
+}
+function advance() {
+  if (!playing) return;
+  if (index === (bound ?? end())) {
+    if (bound === null && loop) {
+      seek(from());
+      playTo();
+      return;
+    }
+    if (bound === null && mode === 'methods' && $('auto').checked && stage + 1 < lesson().stages.length) {
+      select(mode, selected[mode], stage + 1);
+      playTo();
+      return;
+    }
+    playing = false;
+    update();
+    return;
+  }
+  stepTurn(1);
+}
+async function stepTurn(direction, manual = false) {
+  if (viewer.busy) return;
+  if (manual) {
+    playing = paused = false;
+    clearTimeout(waitTimer);
+    bound = null;
+  }
+  if (preview) {
+    preview = false;
+    index = direction < 0 ? end() : from();
+    viewer.show(homeState());
+  }
+  if (direction < 0 ? index <= from() : index >= end()) return;
+  const gen = generation;
+  backward = direction < 0;
+  animating = backward ? inverse(lesson().moves[index - 1]) : token();
+  const speed = +$('speed').value;
+  const duration = quiz ? 300 : (animating.includes('2') ? 740 : 555) / speed;
+  const turn = viewer.turn(parse(animating), reduced.matches ? 1 : duration);
+  update();
+  if (!(await turn) || gen !== generation) return;
+  index += direction;
+  animating = '';
+  if (quiz) set('feedback', 'Correct. What comes next?');
+  sync();
+  if (
+    playing &&
+    index === (bound ?? end()) &&
+    (bound !== null || (!loop && (isPattern() || !$('auto').checked || stage + 1 === lesson().stages.length)))
+  ) {
+    playing = false;
+    update();
+  }
+  if (playing)
+    waitTimer = setTimeout(
+      advance,
+      (index === (bound ?? end()) ? 560 : 180) / speed + (reduced.matches ? duration : 0),
+    );
+}
+$('variant').onchange = () => select('patterns', 0);
+$('play').onclick = toggle;
+$('prev').onclick = () => stepTurn(-1, true);
+$('next').onclick = () => stepTurn(1, true);
+$('start').onclick = () => seek(from());
+$('seek').oninput = (e) => seek(+e.target.value + from());
+$('repeat').onclick = () => {
+  loop = !loop;
+  pressed($('repeat'), loop);
+};
+$('stage').onchange = (e) => select(mode, selected[mode], +e.target.value);
+$('continue').onclick = () => select(mode, selected[mode], stage + 1);
+for (const [id, offset] of [
+  ['older', -1],
+  ['newer', 1],
+])
+  $(id).onclick = () => select(mode, (selected[mode] + offset + list().length) % list().length);
+document
+  .querySelectorAll('[data-mode]')
+  .forEach((b) => (b.onclick = () => select(b.dataset.mode, selected[b.dataset.mode])));
+
+function pad(id, faces, action) {
+  $(id).style.setProperty('--faces', faces.length);
+  $(id).replaceChildren(
+    ...['', "'", '2'].flatMap((suffix) =>
+      faces.map((f) => {
+        const t = f + suffix,
+          b = button(fmt(t), () => action(t));
+        b.title = describe(t);
+        return b;
+      }),
+    ),
+  );
+}
+function practise() {
+  quiz = true;
+  mistakes = 0;
+  usedHint = false;
+  seek(from());
+  const extras = ['M', 'r', 'x', 'y'].filter((f) =>
+    lesson()
+      .moves.slice(from(), end())
+      .some((t) => t[0] === f),
+  );
+  pad('answers', ['R', 'L', 'U', 'D', 'F', 'B', ...extras], guess);
+  set('feedback', 'Choose the next turn. A wrong guess leaves the cube in place.');
+}
+function guess(t) {
+  if (viewer.busy || index === end()) return;
+  if (t === token().replace("2'", '2')) stepTurn(1, true);
+  else {
+    mistakes++;
+    set('feedback', fmt(t) + ' is not the next move. Try again or reveal a hint.');
+  }
+}
+$('practice').onclick = $('retry').onclick = practise;
+$('hint').onclick = () => {
+  if (!viewer.busy) {
+    usedHint = true;
+    set('feedback', fmt(token()) + ' · ' + describe(token()));
+  }
+};
+$('leave').onclick = () => {
+  quiz = false;
+  seek(index);
+  cards();
+};
+
+function dialog(title, content) {
+  set('dialog-title', title);
+  $('details').innerHTML = content;
+  $('dialog').showModal();
+}
+$('notation').onclick = () =>
+  dialog(
+    'Reading the moves',
+    '<p>Look directly at the face you are turning. Keep the same grip as you follow the sequence. Dragging changes your view only.</p><p><b>R</b> right · <b>L</b> left · <b>U</b> top · <b>D</b> bottom · <b>F</b> front · <b>B</b> back</p><p><b>R</b> turns clockwise. <b>R′</b> turns anticlockwise. <b>R2</b> is a half-turn in either direction.</p><p><b>M</b> moves the middle slice like L. <b>r</b> moves the two right layers together. <b>x</b>, <b>y</b> and <b>z</b> rotate the whole cube like R, U and F. A prime reverses the rotation.</p><p>Select a move to jump to the position just before it. Use ← and → to step or Space to play and pause.</p>',
+  );
+$('setupBtn').onclick = () =>
+  dialog(
+    'Set up this solve',
+    '<p>Start solved with green facing you and yellow on top. Apply the setup once, then start at stage one.</p><strong>' +
+      fmt(
+        lesson().scramble ||
+          [...lesson().moves]
+            .reverse()
+            .map((t) => inverse(t).replace("2'", '2'))
+            .join(' '),
+      ) +
+      '</strong><p>' +
+      lesson().caption +
+      '</p>',
+  );
+
+function clock() {
+  if (started === null) return;
+  const cs = Math.floor(((finished ?? performance.now()) - started) / 10);
+  set('time', Math.floor(cs / 6000) + ':' + two(Math.floor(cs / 100) % 60) + '.' + two(cs % 100));
+  if (finished === null) requestAnimationFrame(clock);
+}
+function reset(random) {
+  stop();
+  free = solved();
+  history = [];
+  started = finished = null;
+  timed = random;
+  set('time', '0:00.00');
+  const scr = [];
+  if (random) {
+    while (scr.length < 20) {
+      const f = 'RLUDFB'[Math.floor(Math.random() * 6)];
+      if (scr.at(-1)?.[0] === f) continue;
+      const t = f + ['', "'", '2'][Math.floor(Math.random() * 3)];
+      scr.push(t);
+      apply(free, t);
+    }
+  }
+  set('mix', scr.length ? 'Scramble  ·  ' + fmt(scr.join(' ')) : '');
+  set(
+    'message',
+    random
+      ? 'Ready. Your first turn starts the timer.'
+      : 'Solved cube. Try a few turns or start a timed solve.',
+  );
+  sync();
+}
+async function freeTurn(t, undo = false) {
+  if (mode !== 'free' || finished !== null) return;
+  if (viewer.busy) {
+    if (!undo && queue.length < 30) queue.push(t);
+    return;
+  }
+  if (timed && started === null) {
+    started = performance.now();
+    clock();
+  }
+  const gen = generation;
+  set('message', fmt(t) + '  ·  ' + describe(t));
+  $('undo').disabled = true;
+  if (!(await viewer.turn(parse(t), reduced.matches ? 1 : 195)) || gen !== generation) return;
+  apply(free, t);
+  if (undo) history.pop();
+  else history.push(t);
+  if (timed && faceSolved(free)) {
+    finished = performance.now();
+    queue = [];
+    set('message', 'Solved! Scramble again to beat your time.');
+  }
+  sync();
+  if (queue.length) freeTurn(queue.shift());
+}
+pad('pad', ['R', 'L', 'U', 'D', 'F', 'B', 'M'], freeTurn);
+$('undo').onclick = () => freeTurn(inverse(history.at(-1)), true);
+$('scramble').onclick = () => reset(true);
+$('clear').onclick = () => reset(false);
+
+$('views').onclick = () => {
+  const show = $('options').hidden;
+  visible('options', show);
+  $('views').setAttribute('aria-expanded', String(show));
+};
+$('arrows').onchange = () => viewer.arrows($('arrows').checked);
+$('labels').onchange = $('focus').onchange = display;
+$('home').onclick = () => viewer.view();
+document.querySelectorAll('[data-view]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      viewer.view(b.dataset.view);
+      $('views').click();
+    }),
+);
+document.addEventListener('pointerdown', (e) => {
+  if (!$('options').hidden && !e.target.closest('#views,#options')) $('views').click();
+});
+$('full').onclick = () => {
+  const expanded = document.body.classList.toggle('expanded');
+  $('full').innerHTML = icon(expanded ? 'collapse' : 'expand');
+  $('full').title = expanded ? 'Exit expanded view' : 'Expand workspace';
+  $('full').setAttribute('aria-label', $('full').title);
+};
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || $('dialog').open) return;
+  if (e.key === 'Escape') {
+    if (!$('options').hidden) $('views').click();
+    else if (document.body.classList.contains('expanded')) $('full').click();
+    return;
+  }
+  if (e.target.matches('select,input,textarea')) return;
+  if (mode === 'free' || quiz) {
+    const key = e.key.toUpperCase();
+    if (/^[RLUDFBM]$/.test(key) && !e.repeat) {
+      e.preventDefault();
+      (quiz ? guess : freeTurn)(key + (e.shiftKey ? "'" : ''));
+    }
+  } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    stepTurn(e.key === 'ArrowRight' ? 1 : -1, true);
+  } else if (e.code === 'Space' && !e.target.matches('button,a')) {
+    e.preventDefault();
+    toggle();
+  }
+});
+select('patterns', 0);

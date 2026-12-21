@@ -1,8 +1,6 @@
 # Cube Lab
 
-A browser-local 3D cube workshop for MAST Games. Includes CFOP, Roux, ZZ and the published 2.51-second Xuanyi Geng reconstruction, plus free play. There are no accounts, server calls or analytics in the game.
-
-`index.html`, `style.css` and the checked-in `app.js` bundle run directly on GitHub Pages. Paths are relative to support the portfolio's `/My-Portfolio/` base path. Three.js is bundled locally; no runtime module CDN is required. Fonts use a system fallback if Google Fonts is unavailable.
+Interactive 3×3 practice on the MAST Games page. The portfolio serves `index.html`, `lab.css` and the checked-in `app.js` directly from GitHub Pages. The parent Games page still uses `style.css`. Use relative paths for the portfolio deployment under `/My-Portfolio/`.
 
 ## Development
 
@@ -12,14 +10,19 @@ npm test
 npm run build
 ```
 
-Commit the source and regenerated `app.js` / `app.js.LEGAL.txt`. Do not commit `node_modules`.
+Check in source changes with the regenerated bundle and linked licence information. Three.js is distributed under the MIT licence in THIRD_PARTY_LICENSE.txt. There are no runtime CDN dependencies. Only the names of successfully recalled lessons are saved to local storage.
 
-The integer cubie model in `core.mjs` is authoritative. Three.js interpolates a temporary layer pivot; a completed turn restores the exact next model state. Camera orbiting never modifies cube notation or state. The free-play timer starts on the first move after a scramble; generated scrambles are for practice and are not WCA random-state scrambles.
+## Controls
 
-CFOP and Roux are constructed teaching cases, not general solvers. ZZ uses Conrad Rider's example. Record study uses Stewy's published reconstruction, with standardized colours and teaching-speed playback. Source links are provided in the interface. Record information was checked on 10 October 2026; it is not a live record feed.
+- Patterns show the final state first. Play starts solved. Click any token to inspect its starting position. Use the lower memory guide to replay a short group. Switch Superflip to the repeating sequence to learn the three regrips.
+- Space plays and pauses. Arrow keys step. Use the camera menu for front, back, top and bottom views, turn arrows, colour labels and piece highlighting in method lessons. Dragging changes only the camera.
+- Practice accepts the displayed algorithm. Equivalent solutions are outside the scope of the recall drill. The timed free-play scramble is a practice sequence of 20 random turns. The first turn starts the clock.
+- The speedsolving examples teach specific cases. CFOP, Roux, CFCE and Petrus are constructed from the inverse solve. ZZ uses Conrad Rider’s example. The 2.51 s study uses Stewy’s reconstruction with standard colours and teaching-speed playback.
 
-## Verification
+## Implementation
 
-`core.test.mjs` checks legal piece positions, inverse turns, solved finishes and stage goals (crosses, Roux blocks/corners, ZZ line and record XXCross). The deployment environment lacked a supported browser preview, so visual browser QA was not performed there.
+The integer cubie state in core.mjs drives both the WebGL model and the projected Canvas fallback. Move interpolation rotates the affected pieces about their shared axis. Completion snaps the model to the precomputed next state. Tests cover all pattern cycles, reversal, exact Superflip equivalence, physical state validity and method checkpoints.
 
-Three.js is MIT-licensed; see `THIRD_PARTY_LICENSE.txt`.
+Pattern reference: https://cubeguide3d.com/en/patterns/print
+
+Method references are linked from the respective lesson breakdowns, including https://lar5.com/cube/ and https://www.speedsolving.com/wiki/index.php/CFCE.

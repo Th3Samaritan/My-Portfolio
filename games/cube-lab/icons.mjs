@@ -1,0 +1,30 @@
+const paths = {
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  bolt: 'M14 2 4 14h7l-1 8L20 10h-7z',
+  cube: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
+  out: 'M5 19 19 5M6 5h13v13',
+  sliders: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m8 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  expand: 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
+  collapse: 'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
+  home: 'M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  orbit: 'M8 16c-4-.8-6-2.2-6-4.1C2 9 6.2 7 12 7s10 2 10 5-4 5-10 5m3-3-3 3 3 3M12 3v1m0 6v3',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  down: 'M6 9l6 6 6-6',
+  prev: 'M6 5v14M19 5 9 12l10 7z',
+  next: 'M18 5v14M5 5l10 7-10 7z',
+  reset: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+  play: 'M6 4v16l14-8z',
+  pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.4',
+  loop: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3',
+  cap: 'M2 9 12 4l10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7',
+  light: 'M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4',
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  shuffle: 'M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',
+  close: 'M6 6l12 12M6 18 18 6',
+  check: 'M4 12l5 5L20 6',
+};
+export const icon = (name) =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24" fill="${['play', 'pause', 'prev', 'next'].includes(name) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+document.querySelectorAll('i[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)));

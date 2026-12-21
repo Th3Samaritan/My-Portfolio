@@ -1,58 +1,195 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Cube Lab — MAST Games</title>
-  <meta name="description" content="Explore a real 3D Rubik’s Cube. Learn CFOP, Roux and ZZ one turn at a time, or practise solving in free play.">
-  <meta name="theme-color" content="#101316">
-  <link rel="icon" href="../../assets/favicon.svg"><link rel="stylesheet" href="style.css">
-  <link rel="canonical" href="https://th3samaritan.github.io/My-Portfolio/games/cube-lab/">
-</head>
-<body>
-  <header class="topbar"><a class="brand" href="../"><span class="brand-mark">M.</span> MAST <span class="muted">/ GAMES</span></a><a class="back" href="../../">Back to portfolio ↗</a></header>
-  <main>
-    <div class="intro"><div><span class="eyebrow">AN INTERACTIVE CUBE WORKSHOP</span><h1>Cube Lab<span>.</span></h1><p>Understand the moves. See every angle.</p></div><div class="mode-switch" aria-label="Experience"><button id="learn-mode" class="selected" aria-pressed="true">Learn</button><button id="free-mode" aria-pressed="false">Free play</button></div></div>
-    <div id="methods" class="method-tabs" aria-label="Solving method"></div>
-    <div class="workspace">
-      <section class="studio" aria-label="3D cube workspace">
-        <div class="studio-top"><span id="scene-label">CFOP / CROSS</span><div class="tools"><button id="reset-camera" title="Restore front, right and top view">Reset view</button><button id="fullscreen">Full screen</button></div></div>
-        <div id="viewport" aria-label="3D Rubik’s Cube. Drag to rotate the view, pinch or scroll to zoom. Use the view buttons for keyboard access."><div id="loading" class="loading" role="status">Preparing your cube…</div></div>
-        <div class="view-presets" aria-label="Camera angle"><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="top">Top</button><button data-view="bottom">Bottom</button></div>
-        <div class="studio-hint">Drag to look around <span>·</span> Pinch or scroll to zoom</div>
-        <div class="display-options"><label><input id="labels" type="checkbox"> Colour letters</label><label id="focus-wrap"><input id="focus" type="checkbox"> Highlight target</label></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cube Lab — MAST Games</title>
+    <meta
+      name="description"
+      content="Explore eight Rubik’s Cube patterns, practise five speedsolving methods and time your own solves on a fully interactive 3D cube."
+    />
+    <link rel="icon" href="../../assets/favicon.svg" />
+    <link rel="stylesheet" href="lab.css" />
+    <link rel="canonical" href="https://th3samaritan.github.io/My-Portfolio/games/cube-lab/" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="Cube Lab, back to MAST Games">
+          <svg viewBox="0 0 38 42" fill="currentColor" aria-hidden="true">
+            <path d="M19 1 36 10 19 19 2 10ZM1 12.5 17.6 21.4V41L1 31.5ZM20.4 21.4 37 12.5v19L20.4 41Z" />
+            <path
+              d="m10.5 5.5 17.6 9.3V36M27.5 5.5 9.9 14.8V36M1 22l18 10 18-10"
+              fill="none"
+              stroke="#fff"
+              stroke-width="2.1"
+            /></svg
+          >Cube Lab</a
+        >
+        <nav aria-label="Cube Lab modes">
+          <button data-mode="patterns" aria-pressed="true"><i data-icon="grid"></i>Patterns</button>
+          <button data-mode="methods"><i data-icon="bolt"></i>Speedsolving</button>
+          <button data-mode="free"><i data-icon="cube"></i>Free play</button>
+        </nav>
+        <a class="back" href="../../">Portfolio <i data-icon="out"></i></a>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="workspace">
+        <div id="studio">
+          <div id="viewport" aria-label="Interactive cube. Drag to orbit, scroll or pinch to zoom."></div>
+          <div class="studio-head">
+            <span id="scene"><b></b><span id="caption">Pattern preview</span></span>
+            <div class="tools">
+              <button
+                id="views"
+                title="Camera and display settings"
+                aria-label="Camera and display settings"
+                aria-expanded="false"
+              >
+                <i data-icon="sliders"></i>
+              </button>
+              <button id="full" aria-label="Expand workspace" title="Expand workspace">
+                <i data-icon="expand"></i>
+              </button>
+            </div>
+          </div>
+          <div id="options" hidden>
+            <strong>Camera angle</strong>
+            <div class="angles">
+              <button data-view="front">Front</button><button data-view="back">Back</button
+              ><button data-view="top">Top</button><button data-view="bottom">Bottom</button>
+            </div>
+            <label><input type="checkbox" id="arrows" checked /> Turn arrows</label
+            ><label><input type="checkbox" id="labels" /> Colour letters</label>
+            <label id="focus-wrap" hidden><input type="checkbox" id="focus" /> Highlight stage pieces</label>
+          </div>
+          <div class="pedestal"></div>
+          <div id="axis" aria-hidden="true"></div>
+          <span id="orbit"><i data-icon="orbit"></i>Drag to rotate</span>
+          <button id="home" title="Reset camera" aria-label="Reset camera"><i data-icon="home"></i></button>
+        </div>
+        <div class="panel">
+          <section id="learn">
+            <div class="row">
+              <span class="kicker" id="category"></span>
+              <div class="arrows">
+                <button id="older" aria-label="Previous lesson"><i data-icon="left"></i></button
+                ><button id="newer" aria-label="Next lesson"><i data-icon="right"></i></button>
+              </div>
+            </div>
+            <h1 id="name"></h1>
+            <p id="desc"></p>
+            <div id="method" hidden>
+              <select id="stage" aria-label="Solve stage"></select
+              ><button id="setupBtn"><i data-icon="book"></i> Setup</button>
+            </div>
+            <div id="watch">
+              <div class="row notation-head">
+                <strong id="algorithm-heading">Algorithm</strong
+                ><select id="variant" aria-label="Superflip algorithm">
+                  <option value="standard">20 moves</option>
+                  <option value="repeat">3 × 10 repeat</option></select
+                ><button class="subtle" id="notation"><i data-icon="info"></i>Notation</button>
+              </div>
+              <div id="sequence"></div>
+              <div class="row readout">
+                <span id="instruction" aria-live="polite"></span><span id="count"></span>
+              </div>
+              <input type="range" min="0" value="0" id="seek" aria-label="Move progress" />
+              <div class="controls">
+                <button id="start" title="Return to first position" aria-label="Return to first position">
+                  <i data-icon="reset"></i>
+                </button>
+                <button id="prev" title="Previous turn" aria-label="Previous turn">
+                  <i data-icon="prev"></i>
+                </button>
+                <button id="play" class="primary"></button>
+                <button id="next" title="Next turn" aria-label="Next turn"><i data-icon="next"></i></button>
+                <label class="speed"
+                  ><select id="speed" aria-label="Playback speed">
+                    <option value=".25">0.25×</option>
+                    <option value=".5">0.5×</option>
+                    <option value=".75">0.75×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="1.5">1.5×</option>
+                    <option value="2">2×</option>
+                    <option value="3">3×</option></select
+                  ><i data-icon="down"></i
+                ></label>
+              </div>
+              <div class="actions">
+                <button id="practice"><i data-icon="cap"></i>Practise from memory</button
+                ><button id="repeat" aria-pressed="false" title="Repeat the current sequence">
+                  <i data-icon="loop"></i>Loop
+                </button>
+              </div>
+              <div class="actions" id="advance" hidden>
+                <label><input type="checkbox" id="auto" checked />Play through all stages</label
+                ><button id="continue">Next stage <i data-icon="right"></i></button>
+              </div>
+            </div>
+            <div id="quiz" hidden>
+              <div class="row">
+                <strong id="challenge"></strong
+                ><button id="leave"><i data-icon="close"></i>End practice</button>
+              </div>
+              <p id="feedback" role="status"></p>
+              <div id="answers" class="turns"></div>
+              <div class="actions">
+                <button id="hint"><i data-icon="light"></i>Show hint</button
+                ><button id="retry"><i data-icon="reset"></i>Try again</button>
+              </div>
+            </div>
+          </section>
+          <section id="free" hidden>
+            <span class="kicker">Timed practice</span>
+            <h1>Free play</h1>
+            <div class="row"><strong id="time">0:00.00</strong><span id="moves">0 turns</span></div>
+            <p id="message" role="status">Scramble the cube to start a timed solve, or try a turn below.</p>
+            <div class="turns" id="pad"></div>
+            <div class="actions">
+              <button id="scramble" class="primary"><i data-icon="shuffle"></i>Scramble</button
+              ><button id="undo"><i data-icon="reset"></i>Undo</button><button id="clear">Reset</button>
+            </div>
+            <p id="mix"></p>
+          </section>
+        </div>
       </section>
-      <aside class="lesson-panel" id="lesson-panel">
-        <div class="panel-heading"><span class="eyebrow" id="method-summary">BUILD LAYER BY LAYER</span><span id="stage-count" class="step-badge">1 / 7</span></div>
-        <label class="sr-only" for="stage">Lesson stage</label><select id="stage"></select>
-        <p id="goal" class="goal"></p>
-        <div class="move-display"><span id="move-caption" class="eyebrow">NEXT TURN</span><strong id="current-move">L2</strong><span id="move-description">Left face · half-turn</span></div>
-        <div class="play-controls"><button id="prev" aria-label="Previous turn">←</button><button id="play" class="primary">Play stage</button><button id="next" aria-label="Next turn">→</button></div>
-        <div class="progress-meta"><span id="turn-count">0 / 4 turns</span><button id="restart" class="text-button">Restart stage</button></div>
-        <label class="sr-only" for="seek">Turn position within this stage</label><input id="seek" class="seek" type="range" min="0" value="0" max="4" step="1">
-        <div id="algorithm" class="algorithm" aria-label="Stage move sequence"></div>
-        <div class="playback-settings"><label for="speed">Animation speed</label><select id="speed"><option value="1100">Slow · learn</option><option value="550">Medium · practise</option><option value="160">Fast · watch</option></select></div>
-        <button id="next-stage" class="next-stage">Next stage <span>↗</span></button>
-        <p id="status" class="status" aria-live="polite"></p>
-      </aside>
-      <aside class="lesson-panel" id="practice-panel" hidden>
-        <div class="panel-heading"><span class="eyebrow">YOUR MOVE</span><span class="step-badge">3 × 3</span></div>
-        <h2>Make it click.</h2><p class="goal">Scramble, experiment and solve. Face buttons use the cube’s fixed reference frame, even when you rotate the camera.</p>
-        <div class="practice-stats"><div><small>TIME</small><strong id="timer">0:00.0</strong></div><div><small>TURNS</small><strong id="turns">0</strong></div></div>
-        <div class="practice-actions"><button id="scramble" class="primary">Scramble cube</button><button id="solve-reset">Solved cube</button></div>
-        <div class="turn-grid" id="turn-grid" aria-label="Turn a cube face"></div>
-        <button id="undo" class="next-stage">Undo last turn ↶</button>
-        <p class="keyboard-hint">Keyboard: R L U D F B M. Hold Shift for the inverse. The timer starts on your first move after a scramble.</p>
-        <p id="practice-status" class="status" aria-live="polite">Start with a scramble, or explore a solved cube.</p>
-        <details><summary>Scramble sequence</summary><code id="scramble-sequence">No scramble yet.</code></details>
-      </aside>
-    </div>
-    <section class="reference" aria-label="Learning reference">
-      <details><summary>New to cube notation?</summary><div class="reference-body"><p><b>R</b> right · <b>L</b> left · <b>U</b> upper · <b>D</b> down · <b>F</b> front · <b>B</b> back.</p><p>A letter means a 90° clockwise turn <em>when looking directly at that face</em>. A prime (′) reverses it. A 2 means 180°. <b>M</b> is the middle slice, turning like L. Lowercase <b>r</b> turns the right two layers. <b>x / z</b> rotate the whole cube like R / F.</p><p>Moving the camera changes only your view. The Front, Top and Bottom buttons help you recover the reference orientation.</p></div></details>
-      <details><summary>Follow along with your own cube</summary><div class="reference-body"><p>Start solved, yellow on top and green at the front, then apply this setup. The lesson shows one complete example, not a universal sequence for every scramble.</p><code id="setup"></code><p id="provenance"></p><a id="source" target="_blank" rel="noopener noreferrer">Method reference ↗</a></div></details>
-      <details><summary>How the methods differ</summary><div class="reference-body method-notes"><p><b>CFOP:</b> cross, four corner–edge pairs (F2L), orient the last layer (OLL), then permute it (PLL). Start with intuitive F2L and two-look OLL/PLL.</p><p><b>Roux:</b> build two 1×2×3 side blocks, solve the top corners (CMLL), then solve the last six edges using M and U. The example has some block pieces already solved.</p><p><b>ZZ:</b> orient all edges and build a bottom line (EOLine), complete the two side blocks, then solve the last layer. Edge orientation is not the same as an edge already being in its final position.</p><p><b>Record study:</b> Xuanyi Geng’s 2.51-second solve, 6 October 2026. Its ZB finish combines last-slot edge orientation (ZBLS) and a one-algorithm last layer (ZBLL). Playback is for teaching, not original timing. Colours are standardized here.</p><p><a href="https://www.worldcubeassociation.org/competitions/GuangzhouGrandOpen2026/results/by_person" target="_blank" rel="noopener noreferrer">WCA results ↗</a> · <a href="https://reco.nz/solve/14240" target="_blank" rel="noopener noreferrer">Reconstruction by Stewy ↗</a></p></div></details>
-    </section>
-  </main>
-  <footer><a href="../">← All games</a><span>Built by Abdulsamad · Learn through play.</span></footer>
-  <noscript><p class="notice">Enable JavaScript to use the interactive cube.</p></noscript>
-  <script type="module" src="app.js"></script>
-</body></html>
+      <section id="library">
+        <div class="row heading">
+          <h2 id="heading">Pattern library</h2>
+          <a id="guide" target="_blank" rel="noopener">Printable guide <i data-icon="out"></i></a>
+        </div>
+        <div id="cards"></div>
+        <div class="notes">
+          <div>
+            <span class="kicker" id="note-title"></span>
+            <h2 id="note-name"></h2>
+            <p id="summary"></p>
+            <a id="source" target="_blank" rel="noopener"></a>
+          </div>
+          <div id="parts"></div>
+        </div>
+      </section>
+      <section id="keys" hidden>
+        <h2>Keyboard controls</h2>
+        <p>
+          Use R, L, U, D, F, B or M for a quarter-turn. Hold Shift to reverse it. M turns the centre slice
+          like the left face. Space pauses lesson playback and the arrow keys step through moves.
+        </p>
+      </section>
+      <footer><a href="../">← MAST Games</a><span>Built by Abdulsamad Muyideen Teniola</span></footer>
+    </main>
+    <dialog id="dialog">
+      <div class="row">
+        <h2 id="dialog-title"></h2>
+        <form method="dialog">
+          <button aria-label="Close"><i data-icon="close"></i></button>
+        </form>
+      </div>
+      <div id="details"></div>
+    </dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
