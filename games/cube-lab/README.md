@@ -26,3 +26,9 @@ The integer cubie state in core.mjs drives both the WebGL model and the projecte
 Pattern reference: https://cubeguide3d.com/en/patterns/print
 
 Method references are linked from the respective lesson breakdowns, including https://lar5.com/cube/ and https://www.speedsolving.com/wiki/index.php/CFCE.
+
+## Direct turns
+
+In Free play, drag on a tile to preview a quarter-turn. Release past the threshold to commit, or drag back to the starting point or press Escape to cancel. Drag outside the puzzle to orbit. Adding a second finger cancels an unfinished turn and allows pinch zoom. The E and S slices turn like D and F respectively. The model changes only when the turn finishes, through the same path as keyboard and button input.
+
+The picker in drag.mjs uses the current camera to intersect a cube, projects the two local face directions at the contact point and locks the layer after a short motion threshold. The WebGL and Canvas renderers use this same input model.

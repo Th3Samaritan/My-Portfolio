@@ -1066,3 +1066,35 @@ dialog p {
     height: 26px;
   }
 }
+#touch-guide {
+  margin-top: 14px;
+  font-size: 15px;
+}
+#free #message {
+  min-height: 22px;
+  margin: 12px 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+#viewport canvas {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (max-width: 530px) {
+  #pad {
+    gap: 4px;
+  }
+  #pad button {
+    font-size: 14px;
+    min-width: 0;
+  }
+}
+@media (max-width: 370px) {
+  #pad {
+    gap: 3px;
+  }
+  #pad button {
+    font-size: 12px;
+  }
+}

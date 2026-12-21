@@ -158,3 +158,64 @@ test('CFCE solves cross, lower layers, corners then edges', () => {
     if (c.s.length === 3) assert.deepEqual(states[offsets[3]][i], c);
   }
 });
+
+import { PerspectiveCamera, Vector3 } from 'three';
+import { pickLayer, dragTurn } from './drag.mjs';
+import { parse } from './core.mjs';
+test('Swipes across visible rows and columns select all nine layers from either side', () => {
+  const reached = new Set();
+  for (const sign of [1, -1]) {
+    const camera = new PerspectiveCamera(26, 1, 0.1, 100);
+    camera.position.set(7.9 * sign, 6.1 * sign, 9.7 * sign).setLength(13.8);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const project = (p) => {
+      const q = p.clone().project(camera);
+      return [(1 + q.x) * 300, (1 - q.y) * 300];
+    };
+    for (let face = 0; face < 3; face++)
+      for (let axis = 0; axis < 3; axis++) {
+        if (face === axis) continue;
+        for (const layer of [-1, 0, 1])
+          for (const dir of [-1, 1]) {
+            const normal = new Vector3().setComponent(face, sign);
+            const p = normal.clone().multiplyScalar(1.5).setComponent(axis, layer);
+            const [x, y] = project(p);
+            const delta = new Vector3().setComponent(axis, dir).cross(normal);
+            const [u, v] = project(p.clone().add(delta));
+            const hit = pickLayer(camera, 600, 600, x, y);
+            const drag = dragTurn(hit, u - x, v - y);
+            assert.ok(drag.commit);
+            const m = parse(drag.turn);
+            assert.equal(m.axis, axis);
+            assert.equal(m.layer, layer);
+            assert.equal(Math.sign(m.angle), dir);
+            assert.equal(dragTurn(hit, x - u, y - v).turn, inverse(drag.turn));
+            assert.equal(dragTurn(hit, 0, 0).commit, false);
+            reached.add(drag.turn);
+          }
+      }
+  }
+  assert.equal(reached.size, 18);
+});
+test('A background press, tap or small tremor cannot produce a turn', () => {
+  const cam = new PerspectiveCamera(26, 1, 0.1, 100);
+  cam.position.set(0, 0, 14);
+  assert.equal(pickLayer(cam, 400, 400, 3, 3), null);
+  const hit = pickLayer(cam, 400, 400, 200, 200);
+  assert.equal(dragTurn(hit, 1, 1), null);
+  assert.equal(dragTurn(hit, 10, 0).commit, false);
+});
+test('Middle slices preserve the full cube state on undo and combine with the outer layers into rotations', () => {
+  for (const [rotation, moves] of [
+    ['x', ['R', "M'", "L'"]],
+    ['y', ['U', "E'", "D'"]],
+    ['z', ['F', 'S', "B'"]],
+  ]) {
+    const state = solved();
+    moves.forEach((t) => apply(state, t));
+    assert.deepEqual(state, apply(solved(), rotation));
+    moves.reverse().forEach((t) => apply(state, inverse(t)));
+    assert.deepEqual(state, solved());
+  }
+});

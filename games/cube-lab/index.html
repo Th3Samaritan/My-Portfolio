@@ -66,7 +66,7 @@
           </div>
           <div class="pedestal"></div>
           <div id="axis" aria-hidden="true"></div>
-          <span id="orbit"><i data-icon="orbit"></i>Drag to rotate</span>
+          <span id="orbit"><i data-icon="orbit"></i><span id="gesture">Drag to rotate</span></span>
           <button id="home" title="Reset camera" aria-label="Reset camera"><i data-icon="home"></i></button>
         </div>
         <div class="panel">
@@ -146,7 +146,11 @@
             <span class="kicker">Timed practice</span>
             <h1>Free play</h1>
             <div class="row"><strong id="time">0:00.00</strong><span id="moves">0 turns</span></div>
-            <p id="message" role="status">Scramble the cube to start a timed solve, or try a turn below.</p>
+            <p id="touch-guide">
+              Drag a tile along its row or column to turn the layer. Drag the background to rotate the view.
+              Pinch or scroll to zoom.
+            </p>
+            <p id="message" role="status">Scramble to start a timed solve.</p>
             <div class="turns" id="pad"></div>
             <div class="actions">
               <button id="scramble" class="primary"><i data-icon="shuffle"></i>Scramble</button
@@ -175,8 +179,8 @@
       <section id="keys" hidden>
         <h2>Keyboard controls</h2>
         <p>
-          Use R, L, U, D, F, B or M for a quarter-turn. Hold Shift to reverse it. M turns the centre slice
-          like the left face. Space pauses lesson playback and the arrow keys step through moves.
+          Use R, L, U, D, F or B to turn a face. The three middle slices are M (like L), E (like D) and S
+          (like F). Hold Shift to reverse a turn. Press Escape to cancel a drag.
         </p>
       </section>
       <footer><a href="../">← MAST Games</a><span>Built by Abdulsamad Muyideen Teniola</span></footer>

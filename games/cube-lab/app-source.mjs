@@ -36,6 +36,8 @@ const face = {
   x: 'Rotate as R',
   y: 'Rotate as U',
   M: 'Middle (from left)',
+  E: 'Equator (from below)',
+  S: 'Standing (from front)',
   r: 'Right two layers',
 };
 const describe = (t) =>
@@ -126,6 +128,13 @@ function select(next, i, part = 0) {
   document.querySelectorAll('[data-mode]').forEach((b) => pressed(b, b.dataset.mode === mode));
   for (const id of ['learn', 'library']) visible(id, mode !== 'free');
   visible('keys', mode === 'free');
+  set('gesture', mode === 'free' ? 'Drag a tile to turn' : 'Drag to rotate');
+  $('viewport').setAttribute(
+    'aria-label',
+    mode === 'free'
+      ? 'Drag a tile to turn its layer. Drag the background to orbit. Pinch or scroll to zoom.'
+      : 'Drag to orbit. Pinch or scroll to zoom.',
+  );
   visible('free', mode === 'free');
   visible('options', false);
   $('views').setAttribute('aria-expanded', 'false');
@@ -559,7 +568,27 @@ function reset(random) {
   );
   sync();
 }
-async function freeTurn(t, undo = false) {
+let previousMessage;
+function gestureLabel(t) {
+  if (t) {
+    previousMessage ??= $('message').textContent;
+    set('message', fmt(t) + '  ·  ' + describe(t));
+  } else if (previousMessage !== undefined) {
+    set('message', previousMessage);
+    previousMessage = undefined;
+  }
+  set('caption', t ? fmt(t) + ' · ' + describe(t) : timed ? 'Timed solve' : 'Free play');
+}
+viewer.directTurns(
+  () => mode === 'free' && finished === null,
+  ({ turn, angle }) => {
+    previousMessage = undefined;
+    freeTurn(turn, false, angle);
+  },
+  gestureLabel,
+);
+async function freeTurn(t, undo = false, startAngle = 0) {
+  if (viewer.dragging) return;
   if (mode !== 'free' || finished !== null) return;
   if (viewer.busy) {
     if (!undo && queue.length < 30) queue.push(t);
@@ -572,7 +601,9 @@ async function freeTurn(t, undo = false) {
   const gen = generation;
   set('message', fmt(t) + '  ·  ' + describe(t));
   $('undo').disabled = true;
-  if (!(await viewer.turn(parse(t), reduced.matches ? 1 : 195)) || gen !== generation) return;
+  const motion = parse(t);
+  const duration = startAngle ? Math.max(55, 155 * (1 - Math.abs(startAngle / motion.angle))) : 195;
+  if (!(await viewer.turn(motion, reduced.matches ? 1 : duration, startAngle)) || gen !== generation) return;
   apply(free, t);
   if (undo) history.pop();
   else history.push(t);
@@ -584,7 +615,7 @@ async function freeTurn(t, undo = false) {
   sync();
   if (queue.length) freeTurn(queue.shift());
 }
-pad('pad', ['R', 'L', 'U', 'D', 'F', 'B', 'M'], freeTurn);
+pad('pad', ['R', 'L', 'U', 'D', 'F', 'B', 'M', 'E', 'S'], freeTurn);
 $('undo').onclick = () => freeTurn(inverse(history.at(-1)), true);
 $('scramble').onclick = () => reset(true);
 $('clear').onclick = () => reset(false);
@@ -623,7 +654,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.matches('select,input,textarea')) return;
   if (mode === 'free' || quiz) {
     const key = e.key.toUpperCase();
-    if (/^[RLUDFBM]$/.test(key) && !e.repeat) {
+    if ((quiz ? /^[RLUDFBM]$/ : /^[RLUDFBMES]$/).test(key) && !e.repeat) {
       e.preventDefault();
       (quiz ? guess : freeTurn)(key + (e.shiftKey ? "'" : ''));
     }

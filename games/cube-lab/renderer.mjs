@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { solved, affected, dirs } from './core.mjs';
+import { bindDrag } from './drag.mjs';
+import { solved, affected, dirs, parse } from './core.mjs';
 
 const colors = {
   W: '#fcfbf3',
@@ -234,6 +235,7 @@ export function createViewer(container, axis) {
     frame,
     task,
     dirty = true;
+  let gestures;
   function sync() {
     scene?.sync(model, move, labels, dim);
     dirty = true;
@@ -341,7 +343,7 @@ export function createViewer(container, axis) {
   }
   function draw(now) {
     frame = 0;
-    if (controls.update()) {
+    if (!gestures?.active && controls.update()) {
       dirty = true;
       request();
     }
@@ -351,7 +353,7 @@ export function createViewer(container, axis) {
         task.time += Math.max(0, now - task.last);
         task.last = now;
         const t = clamp(task.time / task.duration);
-        angle = move.angle * easing(t);
+        angle = task.start + (move.angle - task.start) * easing(t);
         dirty = true;
         if (t === 1) {
           done = task.resolve;
@@ -380,6 +382,7 @@ export function createViewer(container, axis) {
   new ResizeObserver(resize).observe(container);
   resize();
   function view(name = 'front') {
+    gestures?.cancel();
     controls.enableDamping = false;
     controls.update();
     camera.position
@@ -399,7 +402,34 @@ export function createViewer(container, axis) {
       dirty = true;
       request();
     },
+    directTurns(enabled, commit, preview) {
+      gestures = bindDrag(canvas, camera, controls, {
+        enabled: () => !task && enabled(),
+        preview(drag) {
+          const first = !move;
+          preview(drag.turn);
+          move = parse(drag.turn);
+          angle = drag.angle;
+          if (first) sync();
+          else {
+            dirty = true;
+            request();
+          }
+        },
+        cancel() {
+          preview(null);
+          move = null;
+          angle = 0;
+          sync();
+        },
+        commit,
+      });
+    },
+    get dragging() {
+      return !!gestures?.active;
+    },
     show(state) {
+      gestures?.cancel();
       task?.resolve(false);
       task = null;
       move = null;
@@ -412,12 +442,12 @@ export function createViewer(container, axis) {
       dim = predicate;
       sync();
     },
-    turn(m, duration) {
+    turn(m, duration, start = 0) {
       move = m;
-      angle = 0;
+      angle = start;
       sync();
       return new Promise((resolve) => {
-        task = { resolve, paused: false, last: performance.now(), time: 0, duration };
+        task = { start, resolve, paused: false, last: performance.now(), time: 0, duration };
       });
     },
     pause(paused) {
