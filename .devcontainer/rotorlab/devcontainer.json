@@ -1,0 +1,18 @@
+{
+  "name": "Rotorlab live SITL",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [
+    8731
+  ],
+  "portsAttributes": {
+    "8731": {
+      "label": "Rotorlab live SITL",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/rotorlab/livekit/setup.sh",
+  "postStartCommand": "nohup python3 .devcontainer/rotorlab/livekit/server.py >/tmp/rotorlab-server.log 2>&1 </dev/null &"
+}

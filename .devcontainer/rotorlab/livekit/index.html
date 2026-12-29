@@ -1,0 +1,34 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Rotorlab • Live SITL</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f7;color:#20262a;font:15px Arial,sans-serif}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{background:white;padding:17px 4%;border-bottom:1px solid #d9dde0}strong{font-size:23px;letter-spacing:-1px}main{width:min(94%,1050px);margin:25px auto}h1,h2{letter-spacing:-.8px}h2{font-size:18px;margin:0}p{color:#49545d;line-height:1.55}section{background:white;border:1px solid #dce0e3;border-radius:14px;padding:20px;margin:16px 0}button,select{padding:11px;border:none;border-radius:8px;background:#edf0f2;color:inherit;cursor:pointer;font:600 14px Arial}button:first-of-type{color:white;background:#20262a}button:disabled{opacity:.45}small{font:13px monospace}canvas{display:block;width:100%;height:280px;margin-top:14px}.accent{color:#c74211}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin:20px 0}.grid b{display:block;margin-top:6px;font:600 19px monospace}pre{white-space:pre-wrap;overflow:auto;height:155px;line-height:1.6}
+</style>
+<header><strong><span class=accent>✣</span> Rotorlab</strong><small>LIVE · SOFTWARE IN THE LOOP</small></header>
+<main><h1>Virtual flight bench</h1><p>Launch an autopilot, wait for its simulated sensors to settle and watch it take off, hover and land. PX4 uses SIH. ArduCopter requests 4× speed. The chart uses simulator time.</p>
+<section><div class=row><select id=engine aria-label="Autopilot"><option value=px4>PX4 · Quad X</option><option value=ap>ArduCopter · Quad</option></select><button id=start>Start flight</button><button id=stop disabled>Stop</button><button id=save disabled>Export CSV</button><b id=phase>Connecting</b></div>
+<div class=grid id=metrics></div><div class=row><h2>Relative altitude · m</h2><small id=count></small></div><canvas id=chart></canvas><p>Position estimates can drift below zero. Use the mode, disarm flag and event log together to confirm landing. Stopping terminates the virtual process immediately.</p></section>
+<section><h2>Flight events</h2><pre id=events></pre></section><p>This dashboard controls only temporary simulated aircraft. The last trace remains available until a new run starts or the server closes. Keep your forwarded port private.</p></main>
+<script>
+const token="%%TOKEN%%",$=id=>document.getElementById(id)
+let rows=[]
+function draw(){
+let e=$('chart'),w=e.clientWidth,h=e.clientHeight;e.width=w*2;e.height=h*2;let c=e.getContext('2d');c.scale(2,2);c.font='12px monospace'
+let hi=Math.max(4,Math.ceil(Math.max(...rows.map(r=>r[1])))),lo=Math.min(-1,Math.floor(Math.min(...rows.map(r=>r[1])))),duration=Math.max(20,Math.ceil((rows.at(-1)?.[0]||0)/10)*10),X=t=>34+(w-58)*t/duration,Y=a=>14+(h-42)*(hi-a)/(hi-lo)
+for(let i=lo;i<=hi;i+=Math.max(1,Math.floor((hi-lo)/8))){c.fillStyle='#56636a';c.fillText(i,2,Y(i)+4);c.fillStyle=i?'#e4e9ec':'#acbbc1';c.fillRect(32,Y(i),w-56,1)}
+for(let t=0;t<=duration;t+=duration/4){c.fillStyle='#56636a';c.fillText(t+'s',X(t)-10,h-4)}
+c.beginPath();rows.forEach(r=>c.lineTo(X(r[0]),Y(r[1])));c.lineWidth=2.5;c.strokeStyle='#f55a24';c.stroke()
+}
+async function poll(){
+try{
+let d=await(await fetch('/state')).json(),busy=['Starting','Running','Stopping'].includes(d.phase)
+rows=d.rows;$('phase').textContent=d.phase;$('start').disabled=$('engine').disabled=busy;$('stop').disabled=!busy||d.phase==='Stopping';$('save').disabled=!rows.length
+if(busy)$('engine').value=d.engine
+let r=rows.at(-1)||[]
+$('metrics').replaceChildren(...['Time · s','Height · m','Roll · °','Pitch · °','Yaw · °','Mode','Armed'].map((k,i)=>{let el=document.createElement('small');el.textContent=k;let b=document.createElement('b');b.textContent=r[i]==null?'—':i===6?(r[i]?'Yes':'No'):i===5?r[i]:r[i].toFixed(2);el.append(b);return el}))
+$('events').textContent=d.events.slice().reverse().join('\n')||'Waiting for status messages'
+$('count').textContent=(d.engine==='ap'?'ArduCopter':d.engine==='px4'?'PX4':'')+' · '+rows.length+' samples';draw()
+}catch{$('phase').textContent='Disconnected';$('start').disabled=true}setTimeout(poll,450)}
+async function action(path){try{let r=await fetch('/'+path,{method:'POST',headers:{'X-Rotorlab':token}});if(!r.ok)alert('Request declined. Check for an active run or reload the dashboard.')}catch{alert('Server unreachable')}}
+$('start').onclick=()=>action($('engine').value);$('stop').onclick=()=>action('stop')
+$('save').onclick=()=>{let a=document.createElement('a');a.download='rotorlab-live.csv';a.href=URL.createObjectURL(new Blob(['time_s,height_m,roll_deg,pitch_deg,yaw_deg,mode,armed\n'+rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+poll()
+</script></html>
